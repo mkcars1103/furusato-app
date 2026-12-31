@@ -1,5 +1,5 @@
 // 電波がない場所でも開けるようにするための仕組み。注文の記録はここでは扱いません。
-const C = 'furusato-app-3';
+const C = 'furusato-app-4';
 const FILES = ['./', './index.html', './rules.json', './manifest.webmanifest', './icon-180.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()

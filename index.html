@@ -23,7 +23,7 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--f)/1.6 -apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans CJK JP",sans-serif;overflow-wrap:anywhere;line-break:strict}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 8px) 16px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 header strong{font-size:var(--fb)}
-header a{font-size:min(var(--f),6vw);min-height:52px;display:inline-flex;align-items:center;color:var(--navy);font-weight:700;text-decoration:none;padding:0 clamp(8px,3vw,14px);border:2px solid var(--navy);border-radius:10px;background:#fff;white-space:nowrap}
+header a{font-size:min(var(--f),5vw);min-height:52px;display:inline-flex;align-items:center;color:var(--navy);font-weight:700;text-decoration:none;padding:0 clamp(6px,2.4vw,14px);border:2px solid var(--navy);border-radius:10px;background:#fff;white-space:nowrap}
 main{max-width:680px;margin:0 auto;padding:18px 16px calc(130px + env(safe-area-inset-bottom))}
 main.wide{max-width:1120px}
 h1{font-size:var(--fh);line-height:1.4;margin:4px 0 16px;outline:none}
@@ -60,6 +60,8 @@ textarea{min-height:130px}
 .row.on{border:3px solid var(--navy)}
 .row b{font-size:var(--fb);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .dl{background:#fff;border:1px solid var(--line);border-radius:12px;padding:0 16px;margin:0 0 16px}
+summary{font-weight:700;color:var(--navy);min-height:52px;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::before{content:'＋'}details[open]>summary::before{content:'－'}
+.far{margin-top:44px;padding-top:20px;border-top:2px solid var(--line)}
 .dl>div{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
 .dl>div:last-child{border:0}
 .dl .s{display:block}
@@ -316,13 +318,14 @@ V.mailok=()=>{if(!M)return V.mail();const x=M,mi='<span class="tag bad">！ 書�
   +f('city','自治体','text','maxlength="60"',1)+f('amount','金額(円)','text','inputmode="numeric"',1)+`<p class="num" id="echo">${x.amount?yen(x.amount):''}</p>`
   +`<p class="q">支払いは済みましたか ${x.paid===null?'<span class="tag bad">！ 選んでください</span>':''}</p><div class="grid2">${act('mpaid','済んだ',x.paid===true?'sel':'','data-v="1"')}${act('mpaid','まだ',x.paid===false?'sel':'','data-v="0"')}</div>`
   +f('date',x.paid===false?'申し込んだ日':'支払った日','date',`max="${today()}"`,1)
-  +`<label class="q" for="m-item">品物</label><textarea id="m-item" data-m="item" maxlength="100">${esc(x.item)}</textarea>${x.many>1?note('warn',`品物が${x.many}つあります`,'別々に届くことがあります。'):''}<div class="card">届く予定<br><b>${dueTxt(x.due)}</b>${x.kind==='sub'?`<br>定期便 ${x.keepDv?'':x.n+'回(回数を確かめてください)'}`:''}${x.frozen?'<br>冷凍':''}<p class="s" style="margin:8px 0 0">保存したあとに「直す」で変えられます。</p></div>`
-  +f('site','申込サイト','text','maxlength="60"')+f('orderNo','申込番号','text','maxlength="60"')+f('tel','返礼品の問い合わせ電話','tel','maxlength="30"')
-  +`<label class="q" for="m-note">備考</label><textarea id="m-note" data-m="note" maxlength="1000" style="min-height:200px">${esc(x.note)}</textarea>`+act('msave','これで保存する','p')+link('home','やめる')};
-V.saved=id=>{const o=find(id);if(!o)return V.home();
-  const same=ofYear(yr(o)).filter(x=>x.id!==o.id&&x.city===o.city&&x.amount===o.amount);
-  return H('✓ 保存しました')+card(o)+(same.length?note('warn','！ 同じ自治体・同じ金額の注文が、もうあります','二重に書いていないか、確かめてください。',link('order/'+same[0].id,'前の注文を見る')):'')+`<p>品名や届く時期も書いておくと便利です。</p>${link(`edit/${o.id}/item/flow`,'続けて書く','p')}${link('home','あとで書く')}`};
-const card=o=>`<div class="card"><b>${esc(o.city)}</b><br>${yen(o.amount)}<br>${jd(o.date)}</div>`;
+  +`<label class="q" for="m-item">品物</label><p class="s">長いときは、短く直せます(例 メロン 2玉)</p><textarea id="m-item" data-m="item" maxlength="100">${esc(x.item)}</textarea>${x.many>1?note('warn',`品物が${x.many}つあります`,'別々に届くことがあります。'):''}<div class="card">届く予定<br><b>${dueTxt(x.due)}</b>${x.kind==='sub'?`<br>定期便 ${x.keepDv?'':x.n+'回(回数を確かめてください)'}`:''}${x.frozen?'<br>冷凍':''}<p class="s" style="margin:8px 0 0">保存したあとに「直す」で変えられます。</p></div>`
+  +`<details class="card" data-det="1" ${x.open?'open':''}><summary>くわしい内容(申込番号、電話、備考)</summary>`+f('site','申込サイト','text','maxlength="60"')+f('orderNo','申込番号','text','maxlength="60"')+f('tel','返礼品の問い合わせ電話','tel','maxlength="30"')
+  +`<label class="q" for="m-note">備考</label><textarea id="m-note" data-m="note" maxlength="1000" style="min-height:200px">${esc(x.note)}</textarea></details>`+act('msave','これで保存する','p')+link('home','やめる')};
+V.saved=(id,done)=>{const o=find(id);if(!o)return V.home();
+  const same=ofYear(yr(o)).filter(x=>x.id!==o.id&&x.city===o.city&&x.amount===o.amount),more=!done&&!o.item;
+  return H('✓ 保存しました')+card(o)+(same.length?note('warn','！ 同じ自治体・同じ金額の注文が、もうあります','二重に書いていないか、確かめてください。',link('order/'+same[0].id,'前の注文を見る')):'')
+  +(more?`<p>品名や届く時期も書いておくと便利です。</p>${link(`edit/${o.id}/item/flow`,'この注文の続きを書く','p')}`:'')+link('new/0','別の注文を書く',more?'':'p')+link('order/'+o.id,'この注文を見る')+link('home','トップに戻る')};
+const card=o=>`<div class="card"><b>${esc(o.city)}</b><br>${o.item?esc(o.item)+'<br>':''}${yen(o.amount)}<br>${jd(o.date)}${o.paid?'':'<br>'+tag(['warn','！ 支払いがまだ'])}</div>`;
 const FLOW=['item','due','site','tel'];
 V.edit=(id,f,flow)=>{
   const o=find(id);if(!o)return V.home();let b='',t='';
@@ -336,7 +339,7 @@ V.edit=(id,f,flow)=>{
   else if(f==='site'){t='どのサイトで申し込みましたか';b=S.sites.map(s=>act('oset',esc(s),o.site===s?'sel':'',`data-k="site" data-v="${esc(s)}"`)).join('')+`<label class="q" for="ns">ほかのサイトのとき</label><input id="ns" type="text" data-ns="1" value="${S.sites.includes(o.site)?'':esc(o.site)}" placeholder="サイトの名前" autocomplete="off" maxlength="60">`+inp('orderNo','申込番号(分かれば)','','text','maxlength="60"')}
   else {t='自治体の電話番号';f='tel';b=inp('tel','返礼品の問い合わせ先','例 012-345-6789','tel','maxlength="30"')+'<p class="s">届かないときに、すぐ電話できます。申込のメールや、自治体からの書類に書いてあります。</p>'}
   const i=FLOW.indexOf(f),nx=flow&&i>=0&&i<FLOW.length-1;
-  return (flow?`<p class="s">続けて書く(${i+1}/${FLOW.length})</p>`:'')+H(t)+b+(nx?link(`edit/${id}/${FLOW[i+1]}/flow`,'次へ','p')+link('order/'+id,'あとで書く'):link('order/'+id,'できました','p'));
+  return (flow?`<p class="s">続けて書く(${i+1}/${FLOW.length})</p>`:'')+H(t)+b+(nx?link(`edit/${id}/${FLOW[i+1]}/flow`,'次へ','p')+link(`saved/${id}/done`,'あとで書く'):link(flow?`saved/${id}/done`:'order/'+id,'できました','p'));
 };
 const nk=s=>s.normalize('NFKC').replace(/\s/g,'').toLowerCase();
 const dup=o=>{if(!o.item||nk(o.item).length<2)return'';const s=orders().filter(x=>x.id!==o.id&&x.item&&yr(x)===yr(o)&&(nk(x.item).includes(nk(o.item))||nk(o.item).includes(nk(x.item))));return s.length?note('warn','似た品を今年も頼んでいます',s.slice(0,2).map(x=>`${esc(x.city)} ${esc(x.item)}`).join('<br>')):''};
@@ -360,7 +363,7 @@ V.recv=()=>{const p=pend();return H('どれが届きましたか')+(p.length?p.m
 
 /* --- 注文を見る --- */
 let q='';
-const rows=(l,on)=>l.map(o=>`<a class="row ${on===o.id?'on':''}" href="#/order/${o.id}"><b>${esc(title(o))}</b>${esc(o.city)}<br>${yen(o.amount)} ・ ${jd(o.date)}<br>${tag(status(o))}${o.again?' <span class="tag ok">また頼みたい</span>':''}</a>`).join('');
+const rows=(l,on)=>l.map(o=>`<a class="row ${on===o.id?'on':''}" href="#/order/${o.id}"><b>${esc(title(o))}</b>${esc(o.city)}<br>${yen(o.amount)} ・ ${jd(o.date)}<br>${tag(status(o))}${o.again?' <span class="tag ok">✓ 気に入った</span>':''}</a>`).join('');
 let curY=null;
 function listBody(on){
   const s=nk(q);if(s){const l=orders().filter(o=>nk([o.item,o.city,o.site,o.note].join(' ')).includes(s)).sort((a,b)=>a.date<b.date?1:-1);return `<p>「${esc(q)}」は全部の年で${l.length}件</p>`+rows(l,on)}
@@ -373,6 +376,7 @@ V.list=y=>{curY=/^\d{4}$/.test(y)?Number(y):(curY||NY());return H('注文を見�
 V.order=id=>{const o=find(id);if(!o)return H('この注文は見つかりません')+link('list','注文を見る');
   if(!curY)curY=yr(o);
   if(innerWidth>=744)return `<div class="split"><div>${listPane(id)}</div><div>${detail(o)}</div></div>`;return detail(o)};
+const near=d=>{if(!d)return true;const s=d.from||d;return(s.y-NY())*12+s.m-NM()<=1};  // 届く時期が近いか
 function detail(o){
   const r=(l,v,f)=>`<div><span><span class="s">${l}</span>${v||'<span class="s">未記入</span>'}</span><a class="fix" href="#/edit/${o.id}/${f}" aria-label="${l}を直す">${v?'直す':'書く'}</a></div>`;
   const p=o.dv.map((d,i)=>({o,d,i})).filter(x=>!x.d.got),y=yr(o);
@@ -380,10 +384,13 @@ function detail(o){
   const over=o.dv.some(d=>d.due&&d.due.y>y);
   return H(esc(title(o)))+`<p>${tag(status(o))}${over?' <span class="tag warn">届くのは翌年</span>':''}</p>`
   +(!o.paid?act('pay','支払いが済んだ','p',`data-id="${o.id}"`):'')
-  +(o.paid&&p.length?act('got',`届いた${nth(o,p[0].i)}`,'g',`data-id="${o.id}" data-i="${p[0].i}"`)+link('late/'+o.id,'届かないとき'):'')
-  +`<div class="dl">${r('自治体',esc(o.city),'city')}${r('金額',yen(o.amount),'amount')}${r(o.paid?'支払った日':'申し込んだ日',jd(o.date),'date')}${r('品物',esc(o.item)+(o.item&&o.frozen?'(冷凍)':''),'item')}${r('届く予定',dv,'due')}${r('申込サイト',esc(o.site),'site')}${r('申込番号',esc(o.orderNo),'site')}${r('問い合わせの電話',esc(o.tel),'tel')}${r('備考',esc(o.note).replace(/\n/g,'<br>'),'note')}</div>`
-  +`<button class="chk" role="checkbox" aria-checked="${o.again}" data-a="again" data-id="${o.id}"><i>${o.again?'✓':''}</i>また頼みたい</button>`
-  +act('copy','同じものをもう一度書く','',`data-id="${o.id}"`)+(o.dv.some(d=>d.got)?act('ungot','「届いた」を取り消す','',`data-id="${o.id}"`):'')+act('del','この注文を消す','r',`data-id="${o.id}"`);
+  +(o.paid&&p.length?act('got',`届いた${nth(o,p[0].i)}`,near(p[0].d.due)?'g':'',`data-id="${o.id}" data-i="${p[0].i}"`)+link('late/'+o.id,'届かないとき'):'')
+  +`<div class="dl">${r('自治体',esc(o.city),'city')}${r('金額',yen(o.amount),'amount')}${r(o.paid?'支払った日':'申し込んだ日',jd(o.date),'date')}${r('品物',esc(o.item)+(o.item&&o.frozen?'(冷凍)':''),'item')}${r('届く予定',dv,'due')}</div>`
+  +`<details class="card"><summary>くわしい内容(申込番号、電話、備考)</summary><div class="dl" style="border:0;padding:0;margin:0">${r('申込サイト',esc(o.site),'site')}${r('申込番号',esc(o.orderNo),'site')}${r('問い合わせの電話',esc(o.tel),'tel')}${r('備考',esc(o.note).replace(/\n/g,'<br>'),'note')}</div></details>`
+  +(o.again||o.dv.some(d=>d.got)?`<button class="chk" role="checkbox" aria-checked="${o.again}" data-a="again" data-id="${o.id}"><i>${o.again?'✓':''}</i><span>気に入った<br><span class="s">来年の参考に、印をつけます</span></span></button>`:'')
+  +(y<NY()?act('copy','今年もこれを頼んだ','',`data-id="${o.id}"`):'')
+  +link('new/0','別の注文を書く')+link('home','トップに戻る')
+  +`<div class="far">${o.dv.some(d=>d.got)?act('ungot','まちがえて押した「届いた」を取り消す','',`data-id="${o.id}"`):''}${act('del','間違えて書いたので消す','r',`data-id="${o.id}"`)}</div>`;
 }
 const telNote=o=>o.note.split('\n').filter(l=>/^(品の問い合わせ先|電話の受付): /.test(l)).map(l=>`<br>${esc(l)}`).join('');
 V.late=id=>{const o=find(id);if(!o)return V.home();const tel=o.tel.normalize('NFKC').replace(/[^\d+]/g,'');
@@ -430,7 +437,7 @@ V.family=()=>H('家族の電話番号')+`<p>「家族に聞く」を押すと、
 V.move=()=>H('別の機器に記録を移す')+`<p>買い替えのときや、iPadでも見たいときに使います。</p><h2>1. 今の機器でする</h2><p>記録を1つのファイルにして、AirDropやメールで新しい機器へ送ります。</p>${act('moveout','記録を送り出す','p')}<h2>2. 新しい機器でする</h2><p>届いたファイルを「ファイル」に保存してから、ここで選びます。今ある記録は消えません。同じ注文は、新しい方が残ります。</p><label class="btn" for="rf">記録を受け取る</label><input id="rf" type="file" accept=".txt,.json,text/plain,application/json" data-file="1" style="position:absolute;opacity:0;width:1px;height:1px"><div id="rmsg"></div><p class="s">ファイルには、注文の記録、上限額の計算、家族の電話番号が入っています。ほかの人には送らないでください。</p>`;
 let cy=null;
 V.compare=()=>{const ys=years();if(ys.length<2)return H('2つの年を比べる')+'<p>2年分の記録がたまると、ここで比べられます。</p>';if(!cy)cy=ys.slice(-2);
-  const b=y=>{const l=ofYear(y),L=S.limit[y];return `<div class="card"><h2 style="margin-top:0">${y}年</h2><p>寄附の合計<br><b>${yen(total(y))}</b></p><p>上限額の目安(控えめ)<br><b>${L?yen(L.safe):'計算していません'}</b></p><p>件数<br><b>${l.length}件</b></p><p>また頼みたい品<br><b>${l.filter(o=>o.again).map(o=>esc(title(o))).join('、')||'なし'}</b></p></div>`};
+  const b=y=>{const l=ofYear(y),L=S.limit[y];return `<div class="card"><h2 style="margin-top:0">${y}年</h2><p>寄附の合計<br><b>${yen(total(y))}</b></p><p>上限額の目安(控えめ)<br><b>${L?yen(L.safe):'計算していません'}</b></p><p>件数<br><b>${l.length}件</b></p><p>気に入った品<br><b>${l.filter(o=>o.again).map(o=>esc(title(o))).join('、')||'なし'}</b></p></div>`};
   const pk=i=>`<p class="q">${i?'右(下)':'左(上)'}の年</p><div class="grid3">${ys.map(y=>act('cy',y+'年',cy[i]===y?'sel':'',`data-i="${i}" data-v="${y}"`)).join('')}</div>`;
   return H('2つの年を比べる')+pk(0)+pk(1)+`<div class="split">${b(cy[0])}${b(cy[1])}</div>`};
 V.trash=()=>{const l=S.orders.filter(o=>o.deleted);return H('消した注文を戻す')+(l.length?l.map(o=>`<div class="card"><b>${esc(title(o))}</b><br>${esc(o.city)} ${yen(o.amount)}<br>${jd(o.date)}<div style="height:12px"></div>${act('untrash','元に戻す','',`data-id="${o.id}"`)}</div>`).join(''):'<p>消した注文はありません。</p>')};
@@ -491,7 +498,7 @@ let qaBack='home';
 function render(keep){
   document.documentElement.classList.toggle('big',S.size==='big');
   const[a,...r]=route;const home=a==='home';
-  $('#hd').innerHTML=(home?'<strong>注文帳</strong>':`<a href="#/${esc(parent())}">← 戻る</a>`)+(a==='qa'||a==='qaprint'?'<a href="#/home">はじめの画面</a>':'<a href="#/qa">困ったとき</a>');
+  $('#hd').innerHTML=(home?'<strong>注文帳</strong>':`<a href="#/${esc(parent())}">← 戻る</a>`)+(home?'':'<a href="#/home">トップ</a>')+(a==='qa'||a==='qaprint'?'':'<a href="#/qa">困ったとき</a>');
   const m=$('#app');m.className=['home','list','order','compare'].includes(a)?'wide':'';
   m.innerHTML=V[a](...r);
   if(!keep){scrollTo(0,0);const h=m.querySelector('h1');if(h&&started)h.focus({preventScroll:true})}
@@ -499,7 +506,7 @@ function render(keep){
 let started=false;
 addEventListener('hashchange',()=>{const old=route,oh=lastHash;route=parse();lastHash=location.hash.replace(/^#\//,'')||'home';
   if(route[0]==='qa'&&!['qa','qaprint'].includes(old[0])){qaFrom=old[0];qaBack=oh;qq=''}
-  if(route[0]==='order'&&old[0]==='mailok')from='list';if(route[0]==='order'&&['home','recv','list','tax'].includes(old[0]))from=old[0]==='list'?'list':old[0]==='tax'?oh:old[0];
+  if(route[0]==='order'&&old[0]==='saved')from='list';if(route[0]==='order'&&['home','recv','list','tax'].includes(old[0]))from=old[0]==='list'?'list':old[0]==='tax'?oh:old[0];
   if(old[0]==='order'&&['edit','late'].includes(route[0])){}
   render()});
 let lastHash=location.hash.replace(/^#\//,'')||'home';
@@ -532,7 +539,7 @@ const A={
     if(!x.keepDv&&x.due&&o.dv[0])o.dv[0].due=x.due;
     for(const k of['city','amount','date','paid','item','site','orderNo','tel','note','frozen'])o[k]=x[k];
     touch(o);if(!x.id)S.orders.push(o);if(o.site&&!S.sites.includes(o.site))S.sites.push(o.site);S.draft=null;curY=yr(o);
-    if(save(x.id?'書き足しました':'保存しました',s)){M=null;go('order/'+o.id)}else S=clean(JSON.parse(s))},
+    if(save(x.id?'書き足しました':'保存しました',s)){M=null;go('saved/'+o.id+'/done')}else S=clean(JSON.parse(s))},
   oset(b){const o=cur(),k=b.dataset.k;if(!o)return;o[k]=k==='frozen'?b.dataset.v==='1':b.dataset.v;touch(o);save();render(true)},
   kind(b){const o=cur(),v=b.dataset.v;if(!o||o.kind===v)return;const s=snap(),f=(o.dv[0]||{}).due;o.kind=v;setDv(o,v==='none'?0:v==='sub'?3:1,f,1);touch(o);save(null,s);render(true)},
   subn(b){const o=cur();setDv(o,Number(b.dataset.v),(o.dv[0]||{}).due,gap(o));touch(o);save();render(true)},
@@ -585,6 +592,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 function merge(x){let add=0,upd=0;x.orders.forEach(o=>{const i=S.orders.findIndex(a=>a.id===o.id);if(i<0){S.orders.push(o);if(!o.deleted)add++}else if(o.updatedAt>S.orders[i].updatedAt){S.orders[i]=o;upd++}});
   for(const k of['limit','tax'])for(const y in x[k])if(!S[k][y]||x[k][y].updatedAt>S[k][y].updatedAt)S[k][y]=x[k][y];
   S.sites=[...new Set([...S.sites,...x.sites])];if(!S.family.tel)S.family=x.family;S.setup=S.setup||x.setup;return{add,upd}}
+document.addEventListener('toggle',e=>{if(e.target.dataset&&e.target.dataset.det&&M)M.open=e.target.open},true);
 addEventListener('storage',e=>{if(e.key===KEY){load();if(!/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||''))render(true)}});
 let wasWide=innerWidth>=744;addEventListener('resize',()=>{const w=innerWidth>=744;if(w!==wasWide){wasWide=w;if(route[0]==='order')render(true)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&route[0]==='home')render(true)});
