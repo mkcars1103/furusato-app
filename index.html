@@ -221,11 +221,12 @@ function notices(){
   const fk=Object.keys(fz).find(k=>fz[k]>=3);
   if(fk)n.push(note('warn',`${Number(fk.split('-')[1])}月は冷凍の品が${fz[fk]}件届きます`,'冷凍庫を空けておきましょう。'));
   if(m===12&&!(S.tax[y]||{}).noForget)n.push(note('warn','書き忘れはありませんか','今年の注文が全部のっているか、見てみましょう。',link('list/'+y,'今年の注文を見る')+act('noforget','全部のっています')));
-  const sb=sinceBk();
-  if(sb>=3||(m===12&&sb>0))n.push(note('warn','バックアップを取りましょう',S.bk?`前に取ったあと、${sb}件の注文が変わりました。`:'まだ一度も取っていません。',link('backup','バックアップを取る')));
   if(!rule(y).sure)n.push(note('warn',`${y}年の制度の確認がまだです`,'ご家族に、制度の確認を頼みましょう。'));
   return n;
 }
+/* トップに常に出すバックアップの欄。古くなったら色と言葉で知らせる */
+const bkHome=()=>{const n=sinceBk();if(!S.bk&&!orders().length)return'';const w=!S.bk||n>=3||(NM()===12&&n>0);
+  return `<a class="n ${w?'warn':'ok'}" href="#/backup" style="display:block;text-decoration:none;margin-top:20px"><b>${w?'！':'✓'} 最後のバックアップ</b><span style="font-size:var(--fb);font-weight:700">${S.bk?jd(S.bk.at):'まだ取っていません'}</span><br>${S.bk?(n?`そのあと変わった注文 ${n}件<br>`:'そのあと変わった注文はありません<br>'):''}<u>${w?'ここを押して、バックアップを取る':'バックアップのページを開く'}</u></a>`};
 V.home=()=>{
   const y=NY(),L=S.limit[y],t=total(y);let s;
   if(!L)s=`<p>今年の寄附は <b>${yen(t)}</b></p><p>あといくらできるかは、<br>まだ計算していません</p>`;
@@ -240,7 +241,7 @@ V.home=()=>{
   <div class="split"><div>${link('new/0','注文を書く','p')}${link('recv','届いた','g')}${link('list','注文を見る')}</div>
   <div>${notices().slice(0,2).join('')||(orders().length?note('ok','✓ 今すぐすることはありません',''):'')}
   ${soon.length?'<h2>もうすぐ届く品</h2>'+soon.map(x=>`<a class="row" href="#/order/${x.o.id}"><b>${esc(title(x.o))}${nth(x.o,x.i)}</b>${esc(x.o.city)}<br>${dueTxt(x.d.due)}${x.o.frozen?' ・ 冷凍':''}</a>`).join(''):''}</div></div>
-  <div class="grid2" style="margin-top:20px">${link('limit/'+y,'上限額')}${link('more','その他')}</div>`;
+  ${bkHome()}<div class="grid2" style="margin-top:20px">${link('limit/'+y,'上限額')}${link('more','その他')}</div>`;
 };
 
 /* --- 注文を書く --- */
