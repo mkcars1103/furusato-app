@@ -63,6 +63,7 @@ textarea{min-height:130px}
 summary{font-weight:700;color:var(--navy);min-height:52px;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::before{content:'＋'}details[open]>summary::before{content:'－'}
 .years{display:grid;gap:14px}.years .card{margin:0}.big1{font-size:var(--fh)}.bar{height:16px;border-radius:8px;background:#E9E4D8;overflow:hidden;margin:0 0 14px}.bar i{display:block;height:100%;background:var(--navy)}
 @media(min-width:744px){.years{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}}
+.sb{max-width:400px;margin:0 auto 14px;text-align:left}.sb div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.sb .in{padding-left:1em}.sb b{white-space:nowrap}.sb p{margin:0}
 .far{margin-top:44px;padding-top:20px;border-top:2px solid var(--line)}
 .dl>div{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
 .dl>div:last-child{border:0}
@@ -122,7 +123,7 @@ function cleanDue(d,sub){if(!(d&&Number.isInteger(d.y)&&d.y>2000&&d.y<2200&&d.m>
 function cleanOrder(o){
   if(!o||!/^[a-z0-9]{4,40}$/.test(o.id)||!okDate(o.date)||numOr(o.amount)==null)return null;
   return {id:o.id,city:str(o.city,60),amount:numOr(o.amount),date:o.date,item:str(o.item,100),site:str(o.site,60),orderNo:str(o.orderNo,60),tel:str(o.tel,30),note:str(o.note,1000),
-    kind:['one','sub','none'].includes(o.kind)?o.kind:'one',frozen:!!o.frozen,paid:o.paid!==false,again:!!o.again,deleted:!!o.deleted,updatedAt:numOr(o.updatedAt)||0,
+    kind:['one','sub','none'].includes(o.kind)?o.kind:'one',frozen:!!o.frozen,paid:o.paid!==false,plan:o.paid===false&&!!o.plan,again:!!o.again,deleted:!!o.deleted,updatedAt:numOr(o.updatedAt)||0,
     dv:(Array.isArray(o.dv)?o.dv:[]).slice(0,60).map(d=>({due:cleanDue(d&&d.due),got:okDate(d&&d.got)?d.got:null}))};
 }
 function clean(x){
@@ -153,6 +154,10 @@ const orders=()=>S.orders.filter(o=>!o.deleted);
 const find=id=>S.orders.find(o=>o.id===id&&!o.deleted);
 const ofYear=y=>orders().filter(o=>yr(o)===y);
 const total=y=>ofYear(y).reduce((a,o)=>a+o.amount,0);
+const paidOf=y=>ofYear(y).filter(o=>o.paid), paidTotal=y=>paidOf(y).reduce((a,o)=>a+o.amount,0);
+const sumBox=y=>{const a=total(y),b=paidTotal(y);return `<div class="sb"><div><span>注文した合計</span><b>${yen(a)}</b></div>${a===b?(a?'<p class="s">すべて支払い済みです</p>':''):`<div class="in"><span>うち支払い済み</span><b>${yen(b)}</b></div><div class="in"><span>うち支払いはまだ</span><b>${yen(a-b)}</b></div>`}</div>`};
+const payDate=o=>o.paid?'支払った日':o.plan?'支払い予定日':'申し込んだ日';
+const payTag=o=>o.plan?(o.date<today()?['bad','！ 支払いを確かめてください']:['warn','支払い予定 '+jd(o.date)]):['warn','！ 支払いがまだ'];
 const years=()=>[...new Set([NY(),...orders().map(yr)])].sort();
 
 /* ===== 制度のルールと計算 ===== */
@@ -190,7 +195,7 @@ const late=x=>x.d.due&&dueEnd(x.d.due)<today();
 const title=o=>o.item||(o.kind==='none'?'返礼品なしの寄附':'品名は未記入');
 const nth=(o,i)=>o.dv.length>1?`(${i+1}回目)`:'';
 function status(o){
-  if(!o.paid)return['warn','！ 支払いがまだ'];
+  if(!o.paid)return payTag(o);
   if(o.kind==='none')return['ok','✓ 返礼品なし'];
   const p=o.dv.map((d,i)=>({o,d,i})).filter(x=>!x.d.got);
   if(!p.length)return['ok','✓ 届きました'];
@@ -212,7 +217,9 @@ function notices(){
   const n=[],y=NY(),m=NM(),t=today(),ly=y-1;
   const l=pend().filter(late);
   if(l.length)n.push(note('bad','！ 予定を過ぎても届いていません',`${esc(l[0].o.city)} ${esc(title(l[0].o))}${l.length>1?` ほか${l.length-1}件`:''}`,link(l.length>1?'recv':'late/'+l[0].o.id,'どうすればよいか見る')));
-  const u=orders().filter(o=>!o.paid);
+  const pa=orders().filter(o=>o.plan&&o.date<t).sort((a,b)=>a.date<b.date?-1:1);
+  if(pa.length)n.unshift(note('warn','支払いは完了しましたか？',`${esc(pa[0].city)} ${yen(pa[0].amount)}<br>予定日 ${jd(pa[0].date)}${pa.length>1?`<br>ほか${pa.length-1}件`:''}`,act('pay','完了した','',`data-id="${pa[0].id}"`)+act('later','まだ支払っていない','',`data-id="${pa[0].id}"`)));
+  const u=orders().filter(o=>!o.paid&&!o.plan);
   if(u.length)n.push(note('warn','！ 支払いがまだの注文があります',`${esc(u[0].city)} ${yen(u[0].amount)}`,link('order/'+u[0].id,'この注文を見る')));
   const f=rule(ly).filingTo, tx=S.tax[ly]||{c:{}};
   if(m<=3&&ofYear(ly).length&&!tx.c.done&&(!f||t<=f))n.push(note('warn','確定申告の準備をしましょう',f?`${jd(f)}までです。`:'期限は税務署の案内でお確かめください。',link('tax/'+ly,'準備のページを開く')));
@@ -229,10 +236,10 @@ const bkHome=()=>{const n=sinceBk();if(!S.bk&&!orders().length)return'';const w=
   return `<a class="n ${w?'warn':'ok'}" href="#/backup" style="display:block;text-decoration:none;margin-top:20px"><b>${w?'！':'✓'} 最後のバックアップ</b><span style="font-size:var(--fb);font-weight:700">${S.bk?jd(S.bk.at):'まだ取っていません'}</span><br>${S.bk?(n?`そのあと変わった注文 ${n}件<br>`:'そのあと変わった注文はありません<br>'):''}<u>${w?'ここを押して、バックアップを取る':'バックアップのページを開く'}</u></a>`};
 V.home=()=>{
   const y=NY(),L=S.limit[y],t=total(y);let s;
-  if(!L)s=`<p>今年の寄附は <b>${yen(t)}</b></p><p>あといくらできるかは、<br>まだ計算していません</p>`;
-  else if(L.full<=2000)s=`<p>今年の寄附は <b>${yen(t)}</b></p><p>計算では、税金が減る見込みがありません</p>`;
-  else if(t<=L.safe)s=`<div>あと</div><div class="num">約${yen(Math.floor((L.safe-t)/1000)*1000)}</div><p class="s">控えめの目安です。今年の寄附は${yen(t)}</p>`;
-  else s=`<div class="num">${yen(t)}</div><div class="n ${t>L.full?'bad':'warn'}"><b>！ ${t>L.full?'上限の目安をこえています':'上限の目安に近づいています'}</b>${t>L.full?'こえた分は、税金が全部は減らず、自己負担になります。':'今年はここまでにすると安心です。'}</div>`;
+  if(!L)s=`${sumBox(y)}<p>あといくらできるかは、<br>まだ計算していません</p>`;
+  else if(L.full<=2000)s=`${sumBox(y)}<p>計算では、税金が減る見込みがありません</p>`;
+  else if(t<=L.safe)s=`<div>あと</div><div class="num">約${yen(Math.floor((L.safe-t)/1000)*1000)}</div><p class="s">控えめの目安です</p>${sumBox(y)}`;
+  else s=`<div class="num">${yen(t)}</div><div class="n ${t>L.full?'bad':'warn'}"><b>！ ${t>L.full?'上限の目安をこえています':'上限の目安に近づいています'}</b>${t>L.full?'こえた分は、税金が全部は減らず、自己負担になります。':'今年はここまでにすると安心です。'}</div>${sumBox(y)}`;
   if(L&&!rule(y).sure)s+='<p class="s">！ 仮の金額です(今年の制度は未確認)</p>';
   const soon=pend().filter(x=>x.d.due&&!late(x)&&((x.d.due.from||x.d.due).y-y)*12+(x.d.due.from||x.d.due).m-NM()<=1).slice(0,2);
   const td=todo(),setup=!S.setup&&td.length?note('warn','はじめにすること',`あと${td.length}つです。ご家族と一緒にしてください。`,link('setup','準備を始める')):'';
@@ -253,8 +260,12 @@ V.new=(st)=>{
   if(n===1){const cs=[...new Set(orders().slice().reverse().map(o=>o.city))].slice(0,4);
     return top+link('mail','申込みのメールを貼りつける')+'<p>メールがないときは、下に書きます。</p>'+H('どこの自治体に寄附しましたか')+`<label class="q" for="i">自治体の名前</label><input id="i" type="text" data-d="city" value="${esc(d.city)}" placeholder="例 ○○県○○市" autocomplete="off" maxlength="60">${cs.length?`<p class="s">前に書いた自治体</p>${cs.map(c=>act('dcity',esc(c),d.city===c?'sel':'',`data-v="${esc(c)}"`)).join('')}`:''}${act('dnext','次へ','p','data-n="1"')}<details class="card"><summary>偽サイトに注意</summary>寄附額の「値引き」や、振込先が個人名のサイトは偽物のおそれがあります。<br><a href="#/qa/fake">くわしく見る</a></details>`}
   if(n===2)return top+H('いくら寄附しましたか')+`<label class="q" for="i">寄附した金額(円)</label><input id="i" type="text" inputmode="numeric" data-d="amount" value="${d.amount??''}" placeholder="例 10000" autocomplete="off"><p class="num" id="echo">${d.amount?yen(d.amount):''}</p>${act('dnext','次へ','p','data-n="2"')}`;
-  return top+H('いつ支払いましたか')+`<div class="grid2">${act('dday','今日',d.date===today()?'sel':'',`data-v="${today()}"`)}${act('dday','きのう',d.date===yest()?'sel':'',`data-v="${yest()}"`)}</div><label class="q" for="i">ほかの日のとき</label><input id="i" type="date" data-d="date" value="${d.date||''}" max="${today()}"><p class="q">支払いは済みましたか</p><div class="grid2">${act('dpaid','済んだ',d.paid?'sel':'','data-v="1"')}${act('dpaid','まだ',!d.paid?'sel':'','data-v="0"')}</div><p class="s">支払った日が今年でも来年でも、その日の年の寄附になります。</p>${act('dnext','これで保存する','p','data-n="3"')}`;
+  return top+H('支払いは済みましたか')+`<div class="grid2">${act('dpaid','済んだ',d.paid?'sel':'','data-v="1"')}${act('dpaid','まだ',!d.paid?'sel':'','data-v="0"')}</div>`
+  +(d.paid?`<p class="q">いつ支払いましたか</p><div class="grid2">${act('dday','今日',d.date===today()?'sel':'',`data-v="${today()}"`)}${act('dday','きのう',d.date===yest()?'sel':'',`data-v="${yest()}"`)}</div><label class="q" for="i">ほかの日のとき</label>`:'<label class="q" for="i">支払い予定日(決まっていれば)</label>')
+  +`<input id="i" type="date" data-d="date" value="${d.date||''}"><div id="dmsg" role="alert">${planMsg(d.date,d.paid)}</div>${d.paid?'':'<p class="s">決まっていなければ、空のままで保存できます。</p>'}${act('dnext','これで保存する','p','data-n="3"')}`;
 };
+/* 日付を選んだときの説明。先の日付は「支払い予定日」として扱う */
+const planMsg=(v,paid)=>!okDate(v)?'':v>today()?note('ok','支払い予定日として保存します',`${v.slice(0,4)}年の寄附として数えます。この日を過ぎたら、支払いが済んだかを聞きます。`):!paid&&v<today()?note('bad','！ 過ぎた日付です','支払いが済んでいれば、上の「済んだ」を選んでください。'):v.slice(0,4)!==String(NY())?note('warn',`${v.slice(0,4)}年の寄附として数えます`,''):'';
 const yest=()=>{const d=new Date();d.setDate(d.getDate()-1);return iso(d)};
 /* --- メールから書く(読み取りはこの機器の中だけ。メールの文章は保存しない) --- */
 let M=null;
@@ -312,7 +323,7 @@ function useMail(raw){
     if(o.item)x.frozen=o.frozen;if(!x.pay||!x.date){x.date=o.date;x.paid=x.pay||o.paid}
     x.note=[o.note,...x.note.split('\n').filter(l=>l&&!o.note.includes(l))].filter(Boolean).join('\n').slice(0,1000);
     if(o.kind!=='one'||o.dv.some(d=>d.due||d.got)){x.keepDv=true;x.kind=o.kind;x.due=(o.dv[0]||{}).due||null}}
-  M=x;return true;
+  x.pd=o&&o.plan&&!x.paid?o.date:'';x.pd0=x.pd;M=x;return true;
 }
 V.mail=()=>H('申込みのメールを貼りつける')+`<div class="card"><ol style="margin:0"><li>メールの文章を、指で長く押します</li><li>「すべてを選択」、「コピー」と押します</li><li>ここに戻って、下のボタンを押します</li></ol></div>${navigator.clipboard&&navigator.clipboard.readText?act('paste','ここに貼りつける','p')+'<p class="s">「ペースト」と出たら、それも押してください。</p>':''}<label class="q" for="mt">うまくいかないときは、この欄を長く押して「ペースト」</label><textarea id="mt" data-mail="1" autocomplete="off"></textarea>${act('readmail','読み取る')}<p class="s">「申込みを受付けました」と「入金が完了しました」の、どちらのメールでも使えます。メールの文章は、残しません。</p>`;
 V.mailok=()=>{if(!M)return V.mail();const x=M,mi='<span class="tag bad">！ 書いてください</span>';
@@ -320,7 +331,7 @@ V.mailok=()=>{if(!M)return V.mail();const x=M,mi='<span class="tag bad">！ 書�
   return H('読み取った内容を確かめる')+(x.id?note('ok','同じ申込番号の注文があります','新しく作らずに、その注文へ書き足します。'):'')+`<p>ちがう所は、ここで直せます。あとからでも直せます。</p>`
   +f('city','自治体','text','maxlength="60"',1)+f('amount','金額(円)','text','inputmode="numeric"',1)+`<p class="num" id="echo">${x.amount?yen(x.amount):''}</p>`
   +`<p class="q">支払いは済みましたか ${x.paid===null?'<span class="tag bad">！ 選んでください</span>':''}</p><div class="grid2">${act('mpaid','済んだ',x.paid===true?'sel':'','data-v="1"')}${act('mpaid','まだ',x.paid===false?'sel':'','data-v="0"')}</div>`
-  +f('date',x.paid===false?'申し込んだ日':'支払った日','date',`max="${today()}"`,1)
+  +(x.paid===false?f('pd','支払い予定日(決まっていれば)','date'):f('date','支払った日','date','',1))+`<div id="dmsg" role="alert">${x.paid===null?'':planMsg(x.paid?x.date:x.pd,x.paid)}</div>`
   +`<label class="q" for="m-item">品物</label><p class="s">長いときは、短く直せます(例 メロン 2玉)</p><textarea id="m-item" data-m="item" maxlength="100">${esc(x.item)}</textarea>${x.many>1?note('warn',`品物が${x.many}つあります`,'別々に届くことがあります。'):''}<div class="card">届く予定<br><b>${dueTxt(x.due)}</b>${x.kind==='sub'?`<br>定期便 ${x.keepDv?'':x.n+'回(回数を確かめてください)'}`:''}${x.frozen?'<br>冷凍':''}<p class="s" style="margin:8px 0 0">保存したあとに「直す」で変えられます。</p></div>`
   +`<details class="card" data-det="1" ${x.open?'open':''}><summary>くわしい内容(申込番号、電話、備考)</summary>`+f('site','申込サイト','text','maxlength="60"')+f('orderNo','申込番号','text','maxlength="60"')+f('tel','返礼品の問い合わせ電話','tel','maxlength="30"')
   +`<label class="q" for="m-note">備考</label><textarea id="m-note" data-m="note" maxlength="1000" style="min-height:200px">${esc(x.note)}</textarea></details>`+act('msave','これで保存する','p')+link('home','やめる')};
@@ -328,14 +339,15 @@ V.saved=(id,done)=>{const o=find(id);if(!o)return V.home();
   const same=ofYear(yr(o)).filter(x=>x.id!==o.id&&x.city===o.city&&x.amount===o.amount),more=!done&&!o.item;
   return H('✓ 保存しました')+card(o)+(same.length?note('warn','！ 同じ自治体・同じ金額の注文が、もうあります','二重に書いていないか、確かめてください。',link('order/'+same[0].id,'前の注文を見る')):'')
   +(more?`<p>品名や届く時期も書いておくと便利です。</p>${link(`edit/${o.id}/item/flow`,'この注文の続きを書く','p')}`:'')+link('new/0','別の注文を書く',more?'':'p')+link('order/'+o.id,'この注文を見る')+link('home','トップに戻る')};
-const card=o=>`<div class="card"><b>${esc(o.city)}</b><br>${o.item?esc(o.item)+'<br>':''}${yen(o.amount)}<br>${jd(o.date)}${o.paid?'':'<br>'+tag(['warn','！ 支払いがまだ'])}</div>`;
+const card=o=>`<div class="card"><b>${esc(o.city)}</b><br>${o.item?esc(o.item)+'<br>':''}${yen(o.amount)}<br>${jd(o.date)}${o.paid?'':'<br>'+tag(payTag(o))}</div>`;
+let edPaid=true;
 const FLOW=['item','due','site','tel'];
 V.edit=(id,f,flow)=>{
   const o=find(id);if(!o)return V.home();let b='',t='';
   const inp=(k,l,p='',ty='text',x='')=>`<label class="q" for="i-${k}">${l}</label><input id="i-${k}" type="${ty}" data-o="${k}" value="${esc(o[k]??'')}" placeholder="${p}" autocomplete="off" ${x}>`;
   if(f==='city'){t='自治体の名前';b=inp('city','自治体','','text','maxlength="60"')}
   else if(f==='amount'){t='寄附した金額';b=inp('amount','金額(円)','','text','inputmode="numeric"')+`<p class="num" id="echo">${yen(o.amount)}</p>`}
-  else if(f==='date'){t='支払った日';b=inp('date','支払った日','','date',`max="${today()}"`)}
+  else if(f==='date'){edPaid=o.paid;t='支払いのこと';b=`<p class="q">支払いは済みましたか</p><div class="grid2">${act('epaid','済んだ',o.paid?'sel':'','data-v="1"')}${act('epaid','まだ',!o.paid?'sel':'','data-v="0"')}</div><label class="q" for="i-date">${o.paid?'支払った日':'支払い予定日(決まっていれば)'}</label><input id="i-date" type="date" data-o="date" value="${o.paid||o.plan?o.date:''}"><div id="dmsg" role="alert"></div>${o.plan?act('noplan','予定日はまだ決まっていない'):''}`}
   else if(f==='note'){t='備考';b=`<label class="q" for="i-note">感想、賞味期限、留守にする日など</label><textarea id="i-note" data-o="note" maxlength="1000">${esc(o.note)}</textarea>`}
   else if(f==='item'){t='何を頼みましたか';b=`<label class="q" for="i-item">品物の名前</label><textarea id="i-item" data-o="item" maxlength="100" placeholder="例 お米 10キロ">${esc(o.item)}</textarea>`+`<div id="dup">${dup(o)}</div><p class="q">冷凍の品ですか</p><div class="grid2">${act('oset','冷凍',o.frozen?'sel':'','data-k="frozen" data-v="1"')}${act('oset','ちがう',!o.frozen?'sel':'','data-k="frozen" data-v="0"')}</div>`}
   else if(f==='due'){t='いつ届く予定ですか';b=dueForm(o)}
@@ -374,13 +386,13 @@ function dueList(on){
   const l=pend();l.filter(late).forEach(x=>add('！ 予定を過ぎています',x));
   l.filter(x=>x.d.due&&!late(x)).sort((a,b)=>st(a).y*12+st(a).m-st(b).y*12-st(b).m||st(a).p-st(b).p).forEach(x=>add(`${st(x).y}年${st(x).m}月から`,x));
   l.filter(x=>!x.d.due).forEach(x=>add('届く時期が分からない品',x));
-  return l.length?`<p><b>まだ届いていない品 ${l.length}件</b></p>`+g.map(e=>`<h2>${e.k}</h2>`+e.l.map(x=>`<a class="row ${on===x.o.id?'on':''}" href="#/order/${x.o.id}"><b>${esc(title(x.o))}${nth(x.o,x.i)}</b>${esc(x.o.city)}<br>${dueTxt(x.d.due)}${x.o.frozen?' ・ 冷凍':''}${x.o.paid?'':'<br>'+tag(['warn','！ 支払いがまだ'])}</a>`).join('')).join(''):note('ok','✓ 届いていない品はありません','');
+  return l.length?`<p><b>まだ届いていない品 ${l.length}件</b></p>`+g.map(e=>`<h2>${e.k}</h2>`+e.l.map(x=>`<a class="row ${on===x.o.id?'on':''}" href="#/order/${x.o.id}"><b>${esc(title(x.o))}${nth(x.o,x.i)}</b>${esc(x.o.city)}<br>${dueTxt(x.d.due)}${x.o.frozen?' ・ 冷凍':''}${x.o.paid?'':'<br>'+tag(payTag(x.o))}</a>`).join('')).join(''):note('ok','✓ 届いていない品はありません','');
 }
 function listBody(on){
   if(by==='due'&&!nk(q))return dueList(on);
   const s=nk(q);if(s){const l=orders().filter(o=>nk([o.item,o.city,o.site,o.note].join(' ')).includes(s)).sort((a,b)=>a.date<b.date?1:-1);return `<p>「${esc(q)}」は全部の年で${l.length}件</p>`+rows(l,on)}
   const y=curY,l=ofYear(y).sort((a,b)=>a.date<b.date?1:-1);
-  return `<p><b>${l.length}件 合計 ${yen(total(y))}</b></p>`+(l.length?rows(l,on):`<p>${y}年の注文は、まだありません。</p>`);
+  return `<p><b>${l.length}件</b></p>${sumBox(y)}`+(l.length?rows(l,on):`<p>${y}年の注文は、まだありません。</p>`);
 }
 function listPane(on){const ys=years(),a=ys.filter(y=>y<curY).at(-1),b=ys.find(y=>y>curY);
   return `<div class="grid2">${act('by','支払った順',by==='pay'?'sel':'','data-v="pay"')}${act('by','届く順',by==='due'?'sel':'','data-v="due"')}</div>`+(by==='due'?'':`<div class="yr"><span>${a?`<a class="fix" href="#/list/${a}">← ${a}年</a>`:''}</span><strong>${curY}年</strong><span>${b?`<a class="fix" href="#/list/${b}">${b}年 →</a>`:''}</span></div>`)+`<label class="q" for="qs">品物や自治体でさがす</label><input id="qs" type="search" data-q="1" value="${esc(q)}" placeholder="例 お米" autocomplete="off"><div id="lb">${listBody(on)}</div>`}
@@ -397,7 +409,7 @@ function detail(o){
   return H(esc(title(o)))+`<p>${tag(status(o))}${over?' <span class="tag warn">届くのは翌年</span>':''}</p>`
   +(!o.paid?act('pay','支払いが済んだ','p',`data-id="${o.id}"`):'')
   +(o.paid&&p.length?act('got',`届いた${nth(o,p[0].i)}`,near(p[0].d.due)?'g':'',`data-id="${o.id}" data-i="${p[0].i}"`)+link('late/'+o.id,'届かないとき'):'')
-  +`<div class="dl">${r('自治体',esc(o.city),'city')}${r('金額',yen(o.amount),'amount')}${r(o.paid?'支払った日':'申し込んだ日',jd(o.date),'date')}${r('品物',esc(o.item)+(o.item&&o.frozen?'(冷凍)':''),'item')}${r('届く予定',dv,'due')}</div>`
+  +`<div class="dl">${r('自治体',esc(o.city),'city')}${r('金額',yen(o.amount),'amount')}${r(payDate(o),jd(o.date),'date')}${r('品物',esc(o.item)+(o.item&&o.frozen?'(冷凍)':''),'item')}${r('届く予定',dv,'due')}</div>`
   +`<details class="card"><summary>くわしい内容(申込番号、電話、備考)</summary><div class="dl" style="border:0;padding:0;margin:0">${r('申込サイト',esc(o.site),'site')}${r('申込番号',esc(o.orderNo),'site')}${r('問い合わせの電話',esc(o.tel),'tel')}${r('備考',esc(o.note).replace(/\n/g,'<br>'),'note')}</div></details>`
   +(o.again||o.dv.some(d=>d.got)?`<button class="chk" role="checkbox" aria-checked="${o.again}" data-a="again" data-id="${o.id}"><i>${o.again?'✓':''}</i><span>気に入った<br><span class="s">来年の参考に、印をつけます</span></span></button>`:'')
   +(y<NY()?act('copy','今年もこれを頼んだ','',`data-id="${o.id}"`):'')
@@ -410,7 +422,7 @@ V.late=id=>{const o=find(id);if(!o)return V.home();const tel=o.tel.normalize('NF
 
 /* --- 上限額 --- */
 V.limit=y=>{y=Number(y)||NY();const L=S.limit[y],t=total(y),pv=S.limit[y-1];
-  return H(`${y}年の上限額の目安`)+ruleNote(y)+(L?(L.full<=2000?note('bad','！ 税金が減る見込みがありません','所得割額がないため、寄附しても控除を受けられない計算です。市役所などの税の窓口で確かめてください。'):`<div class="card sum"><div>控えめの目安</div><div class="num">${yen(L.safe)}</div><p class="s">計算どおりの金額は ${yen(L.full)}<br>${jd(L.at)}に計算</p></div><p>今年の寄附は${yen(t)}です。</p>`)+note('warn','これは目安です','今年の所得が決まるまで、正しい上限額は分かりません。株や土地を売った年、住宅ローン控除がある年は、大きく変わることがあります。税務署や税理士に確かめてください。')+link('limitin/'+y,'計算しなおす'):`<p>住民税の通知書を見ながら計算します。ご家族と一緒にするのがおすすめです。</p>${link('limitin/'+y,'計算を始める','p')}`)
+  return H(`${y}年の上限額の目安`)+ruleNote(y)+(L?(L.full<=2000?note('bad','！ 税金が減る見込みがありません','所得割額がないため、寄附しても控除を受けられない計算です。市役所などの税の窓口で確かめてください。'):`<div class="card sum"><div>控えめの目安</div><div class="num">${yen(L.safe)}</div><p class="s">計算どおりの金額は ${yen(L.full)}<br>${jd(L.at)}に計算</p></div>${sumBox(y)}`)+note('warn','これは目安です','今年の所得が決まるまで、正しい上限額は分かりません。株や土地を売った年、住宅ローン控除がある年は、大きく変わることがあります。税務署や税理士に確かめてください。')+link('limitin/'+y,'計算しなおす'):`<p>住民税の通知書を見ながら計算します。ご家族と一緒にするのがおすすめです。</p>${link('limitin/'+y,'計算を始める','p')}`)
   +link('qa/limit','上限額とは何か')};
 let F={};
 V.limitin=y=>{y=Number(y)||NY();if(F.y!==y)F={y,keep:true,...((S.limit[y]||{}).input||{})};
@@ -426,18 +438,18 @@ V.limitin=y=>{y=Number(y)||NY();if(F.y!==y)F={y,keep:true,...((S.limit[y]||{}).i
 
 /* --- 確定申告 --- */
 const TX=y=>S.tax[y]||(S.tax[y]={c:{},total:null,notice:null,noForget:false,updatedAt:0});
-const bySite=y=>{const m={};ofYear(y).forEach(o=>{const k=o.site||'サイト未記入';(m[k]=m[k]||[]).push(o)});return Object.entries(m)};
+const bySite=y=>{const m={};paidOf(y).forEach(o=>{const k=o.site||'サイト未記入';(m[k]=m[k]||[]).push(o)});return Object.entries(m)};
 const ck=(y,k,t)=>{const c=((S.tax[y]||{}).c||{})[k];return `<button class="chk" role="checkbox" aria-checked="${!!c}" data-a="tck" data-y="${y}" data-k="${esc(k)}"><i>${c?'✓':''}</i><span>${t}</span></button>`};
-const cmp=(y)=>{const t=(S.tax[y]||{}).total,a=total(y);if(t==null)return'';return t===a?note('ok','✓ ぴったり合っています',''):note('bad',`！ ${yen(Math.abs(t-a))}ちがいます`,t>a?'アプリに書き忘れた注文があるかもしれません。':'証明書が足りないか、アプリに二重に書いているかもしれません。',link('list/'+y,'注文を見る'))};
-V.tax=y=>{y=Number(y)||NY()-1;const r=rule(y),l=ofYear(y);
+const cmp=(y)=>{const t=(S.tax[y]||{}).total,a=paidTotal(y);if(t==null)return'';return t===a?note('ok','✓ ぴったり合っています',''):note('bad',`！ ${yen(Math.abs(t-a))}ちがいます`,t>a?'アプリに書き忘れた注文があるかもしれません。':'証明書が足りないか、アプリに二重に書いているかもしれません。',link('list/'+y,'注文を見る'))};
+V.tax=y=>{y=Number(y)||NY()-1;const r=rule(y),l=paidOf(y);
   return H(`${y}年分の確定申告の準備`)+`<p>${r.filingTo?`申告の期間は <b>${jd(r.filingFrom)}から${jd(r.filingTo)}</b>です。`:'申告の期間は、税務署の案内でお確かめください。'}</p>`
   +(l.length?`<h2>1. 証明書をそろえる</h2><p class="s">申込サイトが出す「寄附金控除に関する証明書」(1年分)か、自治体から届く「受領書」です。サイトが証明書を出していないときは、受領書を使います。</p>${bySite(y).map(([s,o])=>ck(y,'s:'+s,`<b>${esc(s)}</b><br>${o.length}件 ${yen(o.reduce((a,x)=>a+x.amount,0))}`)).join('')}
-  <h2>2. 合計を比べる</h2><p>アプリの合計は <b>${yen(total(y))}</b></p><label class="q" for="tt">証明書や受領書の合計(円)</label><input id="tt" type="text" inputmode="numeric" data-t="total" data-y="${y}" value="${(S.tax[y]||{}).total??''}"><div id="cmp">${cmp(y)}</div>
+  <h2>2. 合計を比べる</h2><p>アプリの合計は <b>${yen(paidTotal(y))}</b></p>${ofYear(y).length>l.length?note('warn',`支払いがまだの注文 ${ofYear(y).length-l.length}件は、入れていません`,'支払いが済んでいれば、注文の「支払いが済んだ」を押してください。',link('list/'+y,'注文を見る')):''}<label class="q" for="tt">証明書や受領書の合計(円)</label><input id="tt" type="text" inputmode="numeric" data-t="total" data-y="${y}" value="${(S.tax[y]||{}).total??''}"><div id="cmp">${cmp(y)}</div>
   <h2>3. 申告書に書く</h2>${ck(y,'f1','「寄附金控除」の欄に書いた')}${ck(y,'f2','第二表の「住民税に関する事項」にも書いた')}<p class="s">第二表を書き忘れると、住民税が減らないことがあります。</p>${ck(y,'done','<b>申告が終わった</b>')}
-  <h2>寄附の一覧</h2><table><tr><th>日付</th><th>自治体</th><th>金額</th></tr>${l.sort((a,b)=>a.date<b.date?-1:1).map(o=>`<tr><td class="nw">${jd(o.date).split("年")[1]}</td><td>${esc(o.city)}</td><td class="nw">${yen(o.amount)}</td></tr>`).join('')}<tr><th colspan="2">合計</th><th class="nw">${yen(total(y))}</th></tr></table>${act('print','印刷する')}`:`<p>${y}年の注文は、まだありません。</p>`)+`<div class="grid2 noprint">${link('tax/'+(y-1),(y-1)+'年分')}${y<NY()?link('tax/'+(y+1),(y+1)+'年分'):''}</div>`};
+  <h2>寄附の一覧</h2><table><tr><th>日付</th><th>自治体</th><th>金額</th></tr>${l.sort((a,b)=>a.date<b.date?-1:1).map(o=>`<tr><td class="nw">${jd(o.date).split("年")[1]}</td><td>${esc(o.city)}</td><td class="nw">${yen(o.amount)}</td></tr>`).join('')}<tr><th colspan="2">合計</th><th class="nw">${yen(paidTotal(y))}</th></tr></table>${act('print','印刷する')}`:`<p>${y}年に支払った注文は、まだありません。</p>`)+`<div class="grid2 noprint">${link('tax/'+(y-1),(y-1)+'年分')}${y<NY()?link('tax/'+(y+1),(y+1)+'年分'):''}</div>`};
 V.check=y=>{y=Number(y)||NY()-1;const t=S.tax[y]||{};
   return H(`${y}年分の税金が減ったか確かめる`)+`<p>${y+1}年6月ごろに届く「住民税の通知書」を見ます。</p><label class="q" for="ntc">「寄附金税額控除」の、市と県の合計(円)</label><input id="ntc" type="text" inputmode="numeric" data-t="notice" data-y="${y}" value="${t.notice??''}"><div id="chk">${chk(y)}</div>${ck(y,'checked','<b>確かめた</b>')}${link('qa/checked','合わないとき')}`};
-function chk(y){const n=(S.tax[y]||{}).notice,L=S.limit[y],r=rule(y),a=total(y)-r.self;if(n==null)return'';if(a<=0)return note('warn','寄附の記録がありません','');if(!L)return note('warn','比べるには、上限額の計算が必要です','',link('limitin/'+y,`${y}年の計算をする`));
+function chk(y){const n=(S.tax[y]||{}).notice,L=S.limit[y],r=rule(y),a=paidTotal(y)-r.self;if(n==null)return'';if(a<=0)return note('warn','寄附の記録がありません','');if(!L)return note('warn','比べるには、上限額の計算が必要です','',link('limitin/'+y,`${y}年の計算をする`));
   const e=Math.min(a,Math.max(0,L.full-r.self))*(1-L.rate*(1+r.surtax));
   return Math.abs(n-e)<=Math.max(3000,e*.1)?note('ok','✓ おおむね合っています',`見込みは約${yen(e)}でした。残りは所得税から減ります。`):note(n<e?'bad':'warn',n<e?'！ 見込みより少ないようです':'見込みより多いようです',`見込みは約${yen(e)}です。通知書を持って、市役所などの税の窓口で聞いてください。`)}
 
@@ -451,7 +463,7 @@ V.backup=()=>H('バックアップを取る')+`<p>全部の年の記録を、1�
 V.restore=()=>H('バックアップから戻す')+`<p>「ふるさと納税のバックアップ」という名前のファイルを選びます。いちばん新しい日付のものを選んでください。</p><p>今ある記録は消えません。同じ注文は、新しい方が残ります。</p><label class="btn p" for="rf">ファイルを選ぶ</label><input id="rf" type="file" accept=".txt,.json,text/plain,application/json" data-file="1" style="position:absolute;opacity:0;width:1px;height:1px"><div id="rmsg"></div>`;
 V.compare=()=>{const ys=years().reverse(),mx=Math.max(1,...ys.map(y=>Math.max(total(y),(S.limit[y]||{}).safe||0)));
   return H('年ごとに比べる')+(ys.length<2?'<p>来年の記録がふえると、ここに並びます。</p>':`<p>${ys.length}年分の記録があります。新しい年から並んでいます。</p>`)+`<div class="years">${ys.map(y=>{const l=ofYear(y),L=S.limit[y],t=total(y),a=l.filter(o=>o.again);
-    return `<div class="card"><h2 style="margin-top:0">${y}年</h2><p>寄附の合計<br><b class="big1">${yen(t)}</b></p><div class="bar" aria-hidden="true"><i style="width:${t/mx*100}%"></i></div><p>上限額の目安(控えめ) <b>${L?yen(L.safe):'計算していません'}</b><br>件数 <b>${l.length}件</b></p><p>気に入った品<br><b>${a.length?a.map(o=>esc(title(o))).join('、'):'なし'}</b></p>${link('list/'+y,y+'年の注文を見る')}</div>`}).join('')}</div>`};
+    return `<div class="card"><h2 style="margin-top:0">${y}年</h2>${sumBox(y)}<div class="bar" aria-hidden="true"><i style="width:${t/mx*100}%"></i></div><p>上限額の目安(控えめ) <b>${L?yen(L.safe):'計算していません'}</b><br>件数 <b>${l.length}件</b></p><p>気に入った品<br><b>${a.length?a.map(o=>esc(title(o))).join('、'):'なし'}</b></p>${link('list/'+y,y+'年の注文を見る')}</div>`}).join('')}</div>`};
 V.trash=()=>{const l=S.orders.filter(o=>o.deleted);return H('消した注文を戻す')+(l.length?l.map(o=>`<div class="card"><b>${esc(title(o))}</b><br>${esc(o.city)} ${yen(o.amount)}<br>${jd(o.date)}<div style="height:12px"></div>${act('untrash','元に戻す','',`data-id="${o.id}"`)}</div>`).join(''):'<p>消した注文はありません。</p>')};
 let persisted=null;
 V.about=()=>{const y=NY();return H('制度の確認日と、保存の状態')+ruleNote(y)+`<div class="card">自己負担 ${yen(rule(y).self)}<br>住民税(特例分)の上限 所得割額の${Math.round(rule(y).share*100)}%${rule(y).cap?`、または${yen(rule(y).cap)}の低い方`:''}${(rule(y).unconfirmed||[]).length?`<br>未確認の項目: ${esc(rule(y).unconfirmed.join('、'))}`:''}</div><h2>保存の状態</h2>${note('warn','！ バックアップは、自動では取られていません','記録があるのは、この機器の中だけです。こわれたり、なくしたりすると消えます。')}<div class="card">${bkInfo()}</div>${link('backup','バックアップを取る','p')}<p class="s">${persisted===true?'空き容量が足りなくなっても、記録が自動で消されない設定になっています。':persisted===false?'空き容量が足りないときなどに、記録が消されることがあります。':'記録が自動で消されることがないかどうかは、この機器では分かりません。'}</p>`+SRC};
@@ -460,7 +472,7 @@ V.about=()=>{const y=NY();return H('制度の確認日と、保存の状態')+ru
 const SRC=`<h2>参考にした資料</h2><p class="s">2026年12月31日に確認</p><ul class="s"><li>総務省「ふるさと納税のしくみ 税金の控除について」</li><li>国税庁「寄附金控除と証明書」「更正の請求」「返礼品の課税関係」「令和8年分の確定申告期間」</li><li>福島市・神戸市「寄附金上限額の求め方」</li><li>福岡県「ふるさと納税の偽サイトへの注意」</li><li>ふるなび(民間)「返礼品が届かないとき」「住民税決定通知書の確認」</li><li>宇土市「ふるさと納税 よくある質問」</li></ul>`;
 const Q=[
 ['mail','アプリの使い方','メールから注文を書くには','「注文を書く」の「申込みのメールを貼りつける」を押します。','<ol><li>メールの文章を長く押して「すべてを選択」、「コピー」と押します</li><li>アプリの「ここに貼りつける」を押します</li><li>読み取った内容を確かめて、保存します</li></ol><p>同じ申込番号のメールを2回貼っても、注文は1件のままです。空いている所だけを書き足します。</p><p>ふるさとチョイスのメールに合わせて作っています。ほかのサイトのメールは、読み取れない所があります。</p>',['mail','メールを貼りつける'],'コピー ペースト 自動 読み取り'],
-['write','アプリの使い方','注文はどうやって書くのか','「注文を書く」を押して、自治体・金額・支払った日の3つを書きます。','<ol><li>自治体の名前を書いて「次へ」</li><li>金額を書いて「次へ」</li><li>支払った日を選んで「これで保存する」</li></ol><p>品名や届く時期は、あとからでも書けます。</p>',['new/0','注文を書く'],'入力 登録 書き方'],
+['write','アプリの使い方','注文はどうやって書くのか','「注文を書く」を押して、自治体・金額・支払った日の3つを書きます。','<ol><li>自治体の名前を書いて「次へ」</li><li>金額を書いて「次へ」</li><li>支払いが済んだか、いつ支払ったかを選んで「これで保存する」</li></ol><p>まだ払っていないときは「まだ」を選び、支払い予定日を書いておけます。</p><p>品名や届く時期は、あとからでも書けます。</p>',['new/0','注文を書く'],'入力 登録 書き方'],
 ['mistake','アプリの使い方','間違えて書いた、消してしまった','どちらも直せます。','<ul><li>間違えたとき: 「注文を見る」で注文を選び、「直す」を押します</li><li>消したとき: 「その他」の「消した注文を戻す」を押します</li><li>押し間違えたとき: 画面の下に出る「元に戻す」を押します</li></ul>',['trash','消した注文を戻す'],'削除 修正 取り消し ミス'],
 ['sub','アプリの使い方','定期便はどう書くのか','注文を1件だけ書いて、「定期便」を選びます。','<ol><li>注文を書いて保存し、「続けて書く」を押します</li><li>届く予定の画面で「定期便」を選びます</li><li>回数と、最初に届く月を選びます</li></ol><p>毎回の予定が自動でできます。届くたびに「届いた」を押します。</p>',null,'毎月 何回'],
 ['nodue','アプリの使い方','届く日が分からないとき','「まだ分からない」を選べば大丈夫です。','<p>自治体からお知らせが来たら、「注文を見る」で注文を選び、届く予定の「直す」を押して書きます。</p>',['list','注文を見る'],'未定 いつ'],
@@ -480,7 +492,7 @@ const Q=[
 ['limit','上限額と税金','上限額とは何か、こえるとどうなるのか','税金がきちんと減る、寄附の限度の目安です。',()=>`<p>上限までなら、寄附した金額から${yen(rule(NY()).self)}を引いた分だけ、税金が減ります。こえた分は全部は減らず、自分の負担がふえます。</p><p>所得によって、人ごと・年ごとにちがいます。</p>`,['limit','上限額を見る'],'限度 いくらまで 超える'],
 ['warigaku','上限額と税金','「所得割額」は通知書のどこにあるのか','6月ごろに届く、住民税の通知書の「税額」の欄にあります。','<p>「市民税」と「県民税」に分かれていて、それぞれに「所得割額」があります。</p><p>通知書の形は、市区町村でちがいます。見つからないときは、通知書に書いてある問い合わせ先に電話して、次のように聞いてください。</p><div class="card">「ふるさと納税の上限を計算したいので、所得割額と、寄附金税額控除と、課税総所得金額が、どこに書いてあるか教えてください」</div>',null,'通知書 住民税 どこ'],
 ['self','上限額と税金','2,000円はなぜ戻らないのか',()=>`制度で決められた自己負担だからです。`,()=>`<p>何か所に寄附しても、1年の合計で${yen(rule(NY()).self)}です。1件ごとではありません。</p>`,null,'自己負担 二千円 2000'],
-['yearend','上限額と税金','年末の注文は、どちらの年に入るのか','支払いが済んだ日の年に入ります。','<p>12月に申し込んでも、支払いが1月になると、次の年の寄附になります。返礼品が届いた日は関係ありません。</p>',null,'12月 1月 翌年'],
+['yearend','上限額と税金','年末の注文は、どちらの年に入るのか','支払いが済んだ日の年に入ります。','<p>12月に申し込んでも、支払いが1月になると、次の年の寄附になります。返礼品が届いた日は関係ありません。</p><p>これから払うときは、先の日付を選ぶと「支払い予定日」になります。その日を過ぎると、支払いが済んだかをトップで聞きます。</p>',null,'12月 1月 翌年'],
 ['ichiji','上限額と税金','返礼品に税金はかかるのか','返礼品は「一時所得」になります。多くの場合、ほかの一時所得と合わせて考えます。','<p>一時所得には、1年に50万円までの特別控除があります。返礼品のほかに一時所得がなければ、税金がかからないことが多いです。</p><p><b>生命保険の満期金など、ほかの一時所得があった年は、</b>合わせて計算します。税務署に聞いてください。</p>',null,'保険 満期 一時所得'],
 ['docs','確定申告','必要な書類は何か','「寄附金控除に関する証明書」か、自治体の「受領書」です。','<p>申込サイトが1年分をまとめた証明書を出していれば、受領書の代わりに使えます。出していないサイトの分は、自治体から届いた受領書を使います。</p><p>申告のあとも、受領書と申告書の控えは捨てずに取っておきます。</p>',['tax','確定申告の準備'],'証明書 受領書 申告'],
 ['forgot','確定申告','申告に入れ忘れたとき','あとからでも直せます。税務署に相談してください。','<p>「更正の請求」という手続きです。原則として、申告の期限から5年以内にできます。受領書などが必要です。</p>',['tax','確定申告の準備'],'忘れた 漏れ 更正'],
@@ -535,23 +547,26 @@ const A={
   dy(){$('#dlg').close('y')},dn(){$('#dlg').close('n')},
   dcity(b){D().city=b.dataset.v;save(false);go('new/2')},
   dday(b){D().date=b.dataset.v;save(false);render(true)},
-  dpaid(b){D().paid=b.dataset.v==='1';save(false);render(true)},
+  dpaid(b){const d=D();d.paid=b.dataset.v==='1';if(d.date&&(d.paid?d.date>today():d.date<=today()))d.date=null;save(false);render(true)},
   dnext(b){const d=D(),n=Number(b.dataset.n);
     if(n===1){d.city=d.city.trim();if(!d.city)return need('自治体の名前を書いてください')}
     if(n===2&&!d.amount)return need('金額を書いてください');
     if(n<3){save(false);return go('new/'+(n+1))}
-    if(!d.date)return need('支払った日を選んでください');
-    if(d.date>today())return need('先の日付は選べません');
-    const f=d.from,o=touch({id:uid(),city:d.city,amount:d.amount,date:d.date,item:f?f.item:'',site:f?f.site:'',orderNo:'',tel:f?f.tel:'',note:'',kind:f?f.kind:'one',frozen:f?f.frozen:false,paid:d.paid,again:false,deleted:false,dv:f?f.dv.map(()=>({due:null,got:null})):[{due:null,got:null}]});
+    if(d.paid&&!d.date)return need('支払った日を選んでください');
+    if(!d.paid&&d.date&&d.date<today())return need('過ぎた日付です。支払いが済んでいれば「済んだ」を選んでください');
+    const plan=!!d.date&&(d.date>today()||!d.paid);
+    const f=d.from,o=touch({id:uid(),city:d.city,amount:d.amount,date:d.date||today(),item:f?f.item:'',site:f?f.site:'',orderNo:'',tel:f?f.tel:'',note:'',kind:f?f.kind:'one',frozen:f?f.frozen:false,paid:d.paid&&!plan,plan,again:false,deleted:false,dv:f?f.dv.map(()=>({due:null,got:null})):[{due:null,got:null}]});
     S.orders.push(o);S.draft=null;curY=yr(o);if(save(false))go('saved/'+o.id);else{S.orders.pop();S.draft=d}},
   async paste(){try{const t=await navigator.clipboard.readText();$('#mt').value=t;A.readmail()}catch(e){need('貼りつけできませんでした。下の欄を長く押して「ペースト」を選んでください')}},
   readmail(){const t=$('#mt').value;if(!t.trim())return need('メールの文章が入っていません。メールをコピーしてから、もう一度押してください');if(!useMail(t))return need('このメールは読み取れませんでした。「← 戻る」を押して、手で書いてください');go('mailok')},
   mpaid(b){M.paid=b.dataset.v==='1';render(true)},
-  msave(){const x=M;x.city=x.city.trim();if(!x.city)return need('自治体を書いてください');if(!x.amount)return need('金額を書いてください。このメールに金額がないときは、申込みのページで確かめてください');if(x.paid===null)return need('支払いが済んだかどうかを選んでください');if(!okDate(x.date)||x.date>today())return need('日付を選んでください');
+  msave(){const x=M;x.city=x.city.trim();if(!x.city)return need('自治体を書いてください');if(!x.amount)return need('金額を書いてください。このメールに金額がないときは、申込みのページで確かめてください');if(x.paid===null)return need('支払いが済んだかどうかを選んでください');if(x.paid&&!okDate(x.date))return need('支払った日を選んでください');
+    if(!x.paid&&okDate(x.pd)&&x.pd<today()&&x.pd!==x.pd0)return need('過ぎた日付です。支払いが済んでいれば「済んだ」を選んでください');
+    if(x.paid){x.plan=x.date>today();x.paid=!x.plan}else{x.plan=okDate(x.pd);x.date=x.plan?x.pd:okDate(x.date)&&x.date<=today()?x.date:today()}
     const s=snap(),o=x.id?find(x.id):{id:uid(),again:false,deleted:false,kind:x.kind,dv:Array.from({length:x.kind==='sub'?x.n:1},()=>({due:null,got:null}))};
     if(x.id&&!x.keepDv&&x.kind!==o.kind){o.kind=x.kind;setDv(o,x.kind==='sub'?x.n:1,null,1)}
     if(!x.keepDv&&x.due&&o.dv[0])o.dv[0].due=x.due;
-    for(const k of['city','amount','date','paid','item','site','orderNo','tel','note','frozen'])o[k]=x[k];
+    for(const k of['city','amount','date','paid','plan','item','site','orderNo','tel','note','frozen'])o[k]=x[k];
     touch(o);if(!x.id)S.orders.push(o);if(o.site&&!S.sites.includes(o.site))S.sites.push(o.site);S.draft=null;curY=yr(o);
     if(save(x.id?'書き足しました':'保存しました',s)){M=null;go('saved/'+o.id+'/done')}else S=clean(JSON.parse(s))},
   oset(b){const o=cur(),k=b.dataset.k;if(!o)return;o[k]=k==='frozen'?b.dataset.v==='1':b.dataset.v;touch(o);save();render(true)},
@@ -563,7 +578,10 @@ const A={
   dueno(){const o=cur();o._g=gap(o);o.dv.forEach(x=>x.due=null);touch(o);save();render(true)},
   got(b){const o=find(b.dataset.id),d=o&&o.dv[b.dataset.i];if(!d)return;const s=snap();d.got=today();touch(o);if(save(`${title(o)} を「届いた」にしました`,s)){if(route[0]==='late')go('order/'+o.id);else render(true)}},
   ungot(b){const o=find(b.dataset.id),s=snap(),d=[...o.dv].reverse().find(x=>x.got);if(d){d.got=null;touch(o);save('取り消しました',s);render(true)}},
-  pay(b){const o=find(b.dataset.id),s=snap();o.paid=true;touch(o);save('支払った日を確かめてください',s);go(`edit/${o.id}/date`)},
+  epaid(b){const o=cur(),s=snap(),v=b.dataset.v==='1';if(!o||o.paid===v)return;o.paid=v;o.plan=false;if(o.date>today())o.date=today();touch(o);save(null,s);render(true)},
+  noplan(){const o=cur(),s=snap();o.plan=false;if(o.date>today())o.date=today();touch(o);save('予定日を消しました',s);render(true)},
+  later(b){const o=find(b.dataset.id);go(`edit/${o.id}/date`);toast('新しい支払い予定日を選んでください')},
+  pay(b){const o=find(b.dataset.id),s=snap();o.paid=true;o.plan=false;if(o.date>today())o.date=today();touch(o);save('支払った日を確かめてください',s);go(`edit/${o.id}/date`)},
   again(b){const o=find(b.dataset.id);o.again=!o.again;touch(o);save();render(true)},
   copy(b){const o=find(b.dataset.id);S.draft={city:o.city,amount:o.amount,date:null,paid:true,from:JSON.parse(JSON.stringify(o))};save(false);go('new/1')},
   async del(b){const o=find(b.dataset.id);if(!await ask(`${esc(title(o))}(${esc(o.city)})を消しますか`,'消す'))return;const s=snap();o.deleted=true;touch(o);save('消しました',s);go('list')},
@@ -588,9 +606,13 @@ const A={
 function need(t){const d=$('#dlg');d.innerHTML=`<p><b>${t}</b></p>${act('dn','分かりました','p')}`;d.onclose=null;d.showModal()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&Object.hasOwn(A,b.dataset.a))A[b.dataset.a](b)});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
-  if(d.m&&M){M[d.m]=d.m==='amount'?num(t.value):t.value;if(d.m==='amount')$('#echo').textContent=M.amount?yen(M.amount):'';return}
-  if(d.d){const x=D();x[d.d]=d.d==='amount'?num(t.value):t.value;if(d.d==='amount')$('#echo').textContent=x.amount?yen(x.amount):'';if(d.d==='date'){if(!okDate(t.value))x.date=null;document.querySelectorAll('[data-a=dday]').forEach(b=>b.classList.toggle('sel',b.dataset.v===x.date))}save(false)}
-  else if(d.o){const o=cur();if(!o)return;let v=t.value;if(d.o==='amount'){v=num(v);$('#echo').textContent=v?yen(v):'金額を書いてください';if(!v)return}if(d.o==='date'&&(!okDate(v)||v>today()))return;if(d.o==='city'&&!v.trim())return;o[d.o]=v;touch(o);if(d.o==='item')$('#dup').innerHTML=dup(o);save()}
+  if(d.m&&M){M[d.m]=d.m==='amount'?num(t.value):t.value;if(d.m==='amount')$('#echo').textContent=M.amount?yen(M.amount):'';if((d.m==='date'&&M.paid)||d.m==='pd')$('#dmsg').innerHTML=planMsg(t.value,M.paid);return}
+  if(d.d){const x=D();x[d.d]=d.d==='amount'?num(t.value):t.value;if(d.d==='amount')$('#echo').textContent=x.amount?yen(x.amount):'';if(d.d==='date'){if(!okDate(t.value))x.date=null;document.querySelectorAll('[data-a=dday]').forEach(b=>b.classList.toggle('sel',b.dataset.v===x.date));const m=$('#dmsg');if(m)m.innerHTML=planMsg(x.date,x.paid)}save(false)}
+  else if(d.o){const o=cur();if(!o)return;let v=t.value;if(d.o==='amount'){v=num(v);$('#echo').textContent=v?yen(v):'金額を書いてください';if(!v)return}if(d.o==='date'){if(!okDate(v))return;
+      if(!edPaid&&v<today()){$('#dmsg').innerHTML=note('bad','！ 過ぎた日付です',`変更は保存していません。支払いが済んでいれば、上の「済んだ」を押してください。`);return}
+      const ch=v.slice(0,4)!==o.date.slice(0,4);o.plan=v>today()||!edPaid;o.paid=!o.plan;
+      $('#dmsg').innerHTML=note('ok',o.plan?'✓ 支払い予定日として保存しました':'✓ 支払った日を保存しました',`${ch?'<b>':''}${v.slice(0,4)}年の寄附として数えます。${ch?'</b>':''}${o.plan?'この日を過ぎたら、支払いが済んだかを聞きます。':''}`)}
+    if(d.o==='city'&&!v.trim())return;o[d.o]=v;touch(o);if(d.o==='item')$('#dup').innerHTML=dup(o);save()}
   else if(d.ns){const o=cur();o.site=t.value.trim();touch(o);save()}
   else if(d.q){q=t.value;$('#lb').innerHTML=listBody(route[0]==='order'?route[1]:null)}
   else if(d.qq){qq=t.value.trim();$('#ql').innerHTML=qq?qaHit():'<h2>今の画面に関係すること</h2>'+ql((REL[qaFrom]||REL.home).map(k=>Q.find(a=>a[0]===k)))}
