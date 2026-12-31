@@ -10,12 +10,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ふるさと注文帳">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#FAF8F3">
+<meta name="theme-color" content="#FFFFFF">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png?v=10">
 <title>ふるさと納税 注文帳</title>
 <style>
-:root{--ink:#1F2933;--sub:#4A5560;--bg:#FAF8F3;--card:#fff;--line:#CFC8BA;--navy:#1F4E79;--ok:#1E5631;--okb:#E6F2E9;--warn:#7A3E00;--warnb:#FFF1DC;--bad:#8E1B1B;--badb:#FCE8E6;
+:root{--ink:#2B2B2B;--sub:#4D4D4D;--bg:#FFFFFF;--card:#fff;--line:#E3D9C6;--navy:#A3161B;--ok:#66490F;--okb:#F8F1E1;--warn:#2B2B2B;--warnb:#FFF4D6;--bad:#2B2B2B;--badb:#FFE9C2;
 --f:20px;--fb:22px;--fh:26px;--fn:40px;--fs:18px;color-scheme:light}
 :root.big{--f:26px;--fb:28px;--fh:32px;--fn:48px;--fs:22px}
 *{box-sizing:border-box}
@@ -45,9 +45,9 @@ h1:focus-visible{outline:none}
 .n{padding:14px 16px;border-radius:12px;margin:0 0 14px;border-left:8px solid}
 .n b{display:block;margin-bottom:2px}
 .n .btn{margin:10px 0 0;color:inherit;border-color:currentColor}
-.n.ok{background:var(--okb);color:var(--ok);border-color:var(--ok)}
-.n.warn{background:var(--warnb);color:var(--warn);border-color:var(--warn)}
-.n.bad{background:var(--badb);color:var(--bad);border-color:var(--bad)}
+.n.ok{background:var(--okb);color:var(--ok)}
+.n.warn{background:var(--warnb);color:var(--warn)}
+.n.bad{background:var(--badb);color:var(--bad);border-left-color:var(--bad)}
 .tag{display:inline-block;font-weight:700;font-size:var(--fs);padding:2px 10px;border-radius:8px}
 .tag.ok{background:var(--okb);color:var(--ok)}.tag.warn{background:var(--warnb);color:var(--warn)}.tag.bad{background:var(--badb);color:var(--bad)}
 label.q,.q{display:block;font-weight:700;margin:0 0 6px}
@@ -63,7 +63,7 @@ textarea{min-height:130px}
 summary{font-weight:700;color:var(--navy);min-height:52px;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::before{content:'＋'}details[open]>summary::before{content:'－'}
 .years{display:grid;gap:14px}.years .card{margin:0}.big1{font-size:var(--fh)}.bar{height:16px;border-radius:8px;background:#E9E4D8;overflow:hidden;margin:0 0 14px}.bar i{display:block;height:100%;background:var(--navy)}
 @media(min-width:744px){.years{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}}
-.sb{max-width:400px;margin:0 auto 14px;text-align:left}.sb div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.sb .in{padding-left:1em}.sb b{white-space:nowrap}.sb p{margin:0}
+.sb{max-width:400px;margin:0 auto 14px;text-align:left}.sb div{display:flex;justify-content:space-between;gap:0 8px;flex-wrap:wrap}.sb .in{padding-left:1em}.sb b{white-space:nowrap;margin-left:auto}:root.big .sb .in{padding-left:0}.sb p{margin:0}
 .far{margin-top:44px;padding-top:20px;border-top:2px solid var(--line)}
 .dl>div{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
 .dl>div:last-child{border:0}
@@ -84,10 +84,17 @@ table{font-size:min(var(--f),5.4vw);width:100%;border-collapse:collapse;backgrou
 #fail button{display:block;margin-top:8px;min-height:56px;width:100%;font-family:inherit;font-weight:700;font-size:var(--fb);line-height:1.2;border:0;border-radius:10px;background:#fff;color:var(--bad)}
 dialog{border:0;border-radius:16px;padding:22px;max-width:min(560px,92vw);color:var(--ink);font-size:var(--f)}dialog::backdrop{background:#0008}
 .split{display:block}
+/* 赤・白・金の見た目 */
+header{border-bottom:3px solid var(--navy)}header strong{color:var(--navy)}
+.btn,.fix,header a{border-radius:999px}.grid2 .btn,.grid3 .btn{border-radius:18px}
+.n{border-left-color:#B08A3E;border-radius:14px}.card,.row,.dl{border-radius:16px}
+.num{color:var(--navy)}h2{border-left:6px solid var(--navy);padding-left:10px}
+.hero{background:#FBF6EC;border-radius:0 0 28px 28px;border-bottom:2px solid #D9BF85;margin:-18px -16px 18px;padding:18px 16px 6px}
+.hero svg{display:block;width:230px;max-width:70%;margin:0 auto 2px}
 .ponly{display:none}
 @media(min-width:744px){.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;align-items:start}}
 @media(max-width:743px){.pane2{display:none}}
-@media print{header,#toast,#fail,.btn,.fix,.noprint,input{display:none!important}body{background:#fff;font-size:12pt}main{max-width:none;padding:0}.ponly{display:block}h1{font-size:18pt}h2{font-size:14pt;break-after:avoid}.card,.row,tr{break-inside:avoid}}
+@media print{.hero svg,header,#toast,#fail,.btn,.fix,.noprint,input{display:none!important}body{background:#fff;font-size:12pt}main{max-width:none;padding:0}.ponly{display:block}h1{font-size:18pt}h2{font-size:14pt;break-after:avoid}.card,.row,tr{break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -234,6 +241,7 @@ function notices(){
 /* トップに常に出すバックアップの欄。古くなったら色と言葉で知らせる */
 const bkHome=()=>{const n=sinceBk();if(!S.bk&&!orders().length)return'';const w=!S.bk||n>=3||(NM()===12&&n>0);
   return `<a class="n ${w?'warn':'ok'}" href="#/backup" style="display:block;text-decoration:none;margin-top:20px"><b>${w?'！':'✓'} 最後のバックアップ</b><span style="font-size:var(--fb);font-weight:700">${S.bk?jd(S.bk.at):'まだ取っていません'}</span><br>${S.bk?(n?`そのあと変わった注文 ${n}件<br>`:'そのあと変わった注文はありません<br>'):''}<u>${w?'ここを押して、バックアップを取る':'バックアップのページを開く'}</u></a>`};
+const ART='<svg viewBox="0 0 240 104" aria-hidden="true"><circle cx="120" cy="38" r="34" fill="#A3161B"/><path d="M50 98 100 34q5-7 12-7h16q7 0 12 7l50 64z" fill="#2F4A66"/><path d="M89 48l11-14q5-7 12-7h16q7 0 12 7l11 14-12 8-11-8-8 11-8-11-11 8z" fill="#fff"/><path d="M8 98h224" stroke="#B08A3E" stroke-width="4" stroke-linecap="round"/></svg>';
 V.home=()=>{
   const y=NY(),L=S.limit[y],t=total(y);let s;
   if(!L)s=`${sumBox(y)}<p>あといくらできるかは、<br>まだ計算していません</p>`;
@@ -244,7 +252,7 @@ V.home=()=>{
   const soon=pend().filter(x=>x.d.due&&!late(x)&&((x.d.due.from||x.d.due).y-y)*12+(x.d.due.from||x.d.due).m-NM()<=1).slice(0,2);
   const td=todo(),setup=!S.setup&&td.length?note('warn','はじめにすること',`あと${td.length}つです。ご家族と一緒にしてください。`,link('setup','準備を始める')):'';
   const saf=!S.iconDone&&isIOS()&&!standalone()&&location.protocol.startsWith('http')?note('bad','！ ホーム画面のアイコンから開いてください','Safariで直接開くと、記録が別々になることがあります。',link('qa/install','アイコンの作り方')+act('icondone','アイコンを作った')):'';
-  return `<h1 tabindex="-1" class="sum" style="margin:0;padding-bottom:0">${y}年のふるさと納税</h1><div class="sum">${s}</div>${loadErr?note('bad','！ 前の記録を読めませんでした','注文を書く前に、ご家族に相談してください。'):''}${saf}${setup}
+  return `<div class="hero">${ART}<h1 tabindex="-1" class="sum" style="margin:0;padding-bottom:0">${y}年のふるさと納税</h1><div class="sum">${s}</div></div>${loadErr?note('bad','！ 前の記録を読めませんでした','注文を書く前に、ご家族に相談してください。'):''}${saf}${setup}
   <div class="split"><div>${link('new/0','注文を書く','p')}${link('recv','届いた','g')}${link('list','注文を見る')}</div>
   <div>${notices().slice(0,2).join('')||(orders().length?note('ok','✓ 今すぐすることはありません',''):'')}
   ${soon.length?'<h2>もうすぐ届く品</h2>'+soon.map(x=>`<a class="row" href="#/order/${x.o.id}"><b>${esc(title(x.o))}${nth(x.o,x.i)}</b>${esc(x.o.city)}<br>${dueTxt(x.d.due)}${x.o.frozen?' ・ 冷凍':''}</a>`).join(''):''}</div></div>
